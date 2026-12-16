@@ -193,4 +193,50 @@ describe('EmployeesService', () => {
       'org:org-1:employees:',
     );
   });
+
+  it('does not select salary fields in the employee directory', async () => {
+    prisma.employee.findMany.mockResolvedValueOnce([]);
+
+    await service.findAll('org-1');
+
+    const query = prisma.employee.findMany.mock.calls[0][0];
+
+    expect(query.select).not.toHaveProperty('baseSalary');
+    expect(query.select).not.toHaveProperty('currency');
+  });
+
+  it('does not select salary fields in employee details', async () => {
+    prisma.employee.findFirst.mockResolvedValueOnce({
+      id: 'emp-1',
+      firstName: 'Jane',
+    });
+
+    await service.findOne('org-1', 'emp-1');
+
+    const query = prisma.employee.findFirst.mock.calls[0][0];
+
+    expect(query.select).not.toHaveProperty('baseSalary');
+    expect(query.select).not.toHaveProperty('currency');
+  });
+
+  it('returns compensation through the dedicated compensation method', async () => {
+    prisma.employee.findFirst.mockResolvedValueOnce({
+      id: 'emp-1',
+      baseSalary: '50000.00',
+      currency: 'INR',
+    });
+
+    const result = await service.getCompensation('org-1', 'emp-1');
+
+    expect(result.baseSalary).toBe('50000.00');
+
+    const query = prisma.employee.findFirst.mock.calls[0][0];
+
+    expect(query.where).toEqual({
+      id: 'emp-1',
+      organizationId: 'org-1',
+    });
+    expect(query.select.baseSalary).toBe(true);
+  });
+
 });

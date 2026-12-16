@@ -14,7 +14,22 @@ import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { QueryEmployeesDto } from './dto/query-employees.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 
-const employeeInclude = {
+
+const employeeDirectorySelect = {
+  id: true,
+  organizationId: true,
+  departmentId: true,
+  employeeCode: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  phone: true,
+  jobTitle: true,
+  employmentType: true,
+  status: true,
+  hireDate: true,
+  createdAt: true,
+  updatedAt: true,
   department: {
     select: {
       id: true,
@@ -22,7 +37,8 @@ const employeeInclude = {
       code: true,
     },
   },
-} satisfies Prisma.EmployeeInclude;
+} satisfies Prisma.EmployeeSelect;
+
 
 @Injectable()
 export class EmployeesService {
@@ -82,27 +98,27 @@ export class EmployeesService {
     };
 
     const employees = await this.prisma.employee.findMany({
-      where,
-      include: employeeInclude,
-      orderBy: [{ createdAt: 'desc' }],
-    });
+  where,
+  select: employeeDirectorySelect,
+  orderBy: [{ createdAt: 'desc' }],
+});
 
     await this.redisService.setJson(cacheKey, employees, 60);
     return employees;
   }
 
   async findOne(organizationId: string, id: string) {
-    const employee = await this.prisma.employee.findFirst({
-      where: { id, organizationId },
-      include: employeeInclude,
-    });
+  const employee = await this.prisma.employee.findFirst({
+    where: { id, organizationId },
+    select: employeeDirectorySelect,
+  });
 
-    if (!employee) {
-      throw new NotFoundException('Employee not found');
-    }
-
-    return employee;
+  if (!employee) {
+    throw new NotFoundException('Employee not found');
   }
+
+  return employee;
+}
 
   async create(organizationId: string, dto: CreateEmployeeDto) {
     if (dto.departmentId) {
@@ -130,7 +146,7 @@ export class EmployeesService {
           baseSalary: dto.baseSalary ?? 0,
           currency: dto.currency?.trim().toUpperCase() || 'USD',
         },
-        include: employeeInclude,
+        select: employeeDirectorySelect,
       });
 
       await this.redisService.delByPrefix(this.cachePrefix(organizationId));
@@ -204,7 +220,7 @@ export class EmployeesService {
             ? { currency: dto.currency.trim().toUpperCase() }
             : {}),
         },
-        include: employeeInclude,
+        select: employeeDirectorySelect,
       });
 
       await this.redisService.delByPrefix(this.cachePrefix(organizationId));
@@ -223,7 +239,28 @@ export class EmployeesService {
       throw error;
     }
   }
+async getCompensation(organizationId: string, id: string) {
+  const employee = await this.prisma.employee.findFirst({
+    where: {
+      id,
+      organizationId,
+    },
+    select: {
+      id: true,
+      employeeCode: true,
+      firstName: true,
+      lastName: true,
+      baseSalary: true,
+      currency: true,
+    },
+  });
 
+  if (!employee) {
+    throw new NotFoundException('Employee not found');
+  }
+
+  return employee;
+}
   async remove(organizationId: string, id: string) {
     await this.findOne(organizationId, id);
 

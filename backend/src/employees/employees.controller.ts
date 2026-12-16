@@ -76,4 +76,20 @@ export class EmployeesController {
   ) {
     return this.employeesService.remove(org.organizationId, id);
   }
+  @Roles(
+  Role.OWNER,
+  Role.ADMIN,
+  Role.HR_MANAGER,
+  Role.FINANCE_MANAGER,
+)
+@Get(':id/compensation')
+getCompensation(
+  @CurrentOrg() org: OrganizationContext,
+  @Param('id', ParseUUIDPipe) id: string,
+) {
+  return this.employeesService.getCompensation(
+    org.organizationId,
+    id,
+  );
+}
 }
